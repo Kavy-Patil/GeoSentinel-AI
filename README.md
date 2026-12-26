@@ -14,7 +14,9 @@ Private city-and-state satellite comparison workspace. Search uses Open-Meteo/Ge
 
 The evidence check ("Upload Ground Evidence") is a simulated demo. It does not analyse the photo or compare it with satellite data: the result depends only on the location and file name, and the score is a random number. The site and any email it sends say so.
 
-MODIS imagery is approximately 250 m, suitable for regional visual comparison, not individual building analysis. Clouds and missing coverage affect availability. GIBS WMS can snap to the nearest available date: displayed dates are requested dates, not independently verified acquisition times. The yellow box is a reference area, not a city boundary. Coral polygons are user annotations, not automatically detected impact. No damage, confidence, NDVI or area statistics are fabricated.
+The land-change figures, red squares and zones on the results page are built-in sample data, as are the baseline area, NDVI, NDWI and slope values. They are not measured from the images or verified, and the page, report, GeoJSON and alert email label them as sample data. Only the area of a boundary drawn by the user is measured.
+
+MODIS imagery is approximately 250 m, suitable for regional visual comparison, not individual building analysis. Clouds and missing coverage affect availability. GIBS WMS can snap to the nearest available date: displayed dates are requested dates, not independently verified acquisition times. The yellow box is a reference area, not a city boundary. Coral polygons are user annotations, not automatically detected impact.
 
 Open-Meteo's free endpoint is for non-commercial usage. Before commercial use, configure a licensed geocoding service. See https://open-meteo.com/en/docs/geocoding-api .
 

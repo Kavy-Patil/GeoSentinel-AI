@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { test, expect, type Page } from "@playwright/test";
 
 // Always fake the email reply, so these tests can never email real recipients.
@@ -111,5 +112,43 @@ test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
     await expect(banner).toContainText("URBAN ENCROACHMENT at Pune: Alert email was NOT sent. Mail login failed.");
     await expect(banner).toBeInViewport();
     await expect(page.locator("body")).not.toContainText(/250 OK|DISPATCH CONFIRMED|successfully delivered/i);
+  });
+
+  test("Journey 6: City Figures Are Labelled as Sample Data Everywhere", async ({ page }) => {
+    let email: { subject: string; body: string; simulated?: boolean } | undefined;
+    await page.route("**/api/send-alert", (route) => {
+      email = route.request().postDataJSON();
+      return route.fulfill({ json: { success: true, status: "DELIVERED", failedRecipients: [] } });
+    });
+    const realClaims = /AI Ground Change Detection|Validated Findings|Empirically computed|Rigorous|Verified urban expansion|verified land acquisition|automatically mark all detected|Scientific Change Detection|Download Scientific|CRITICAL:/i;
+
+    await page.locator("#city").fill("Pune");
+    await page.locator("button[type=submit]").click();
+    await expect(page.locator(".sample-notice")).toContainText("Sample data: not measured from these images");
+    await expect(page.locator(".encroachment-results-card")).toContainText("(sample figure)");
+    for (const label of await page.locator(".encroachment-square text").allTextContents()) {
+      expect(label).toMatch(/^SAMPLE: /);
+    }
+    await expect(page.locator("body")).not.toContainText(realClaims);
+
+    // Downloads
+    const download = async (button: string) => {
+      const [file] = await Promise.all([page.waitForEvent("download"), page.locator("button", { hasText: button }).click()]);
+      return readFileSync(await file.path(), "utf-8");
+    };
+    const report = await download("Download Sample Report");
+    expect(report).toContain("SAMPLE DATA. Not a scientific report.");
+    expect(report).not.toMatch(realClaims);
+    const { properties } = JSON.parse(await download("Export GeoJSON")).features[0];
+    expect(properties.area_source).toBe("sample_value_not_measured");
+    expect(properties.percent_land_acquired).toContain("sample value, not measured");
+
+    // Alert email
+    await page.locator("button.alert-test-btn").click();
+    await expect(page.locator(".notifications-box .alert-banner")).toContainText("Alert email sent to");
+    expect(email?.simulated).toBe(true);
+    expect(email?.subject).toContain("SAMPLE DATA, NOT A REAL INCIDENT");
+    expect(email?.body).toMatch(/^SAMPLE DATA: THIS IS NOT A REAL INCIDENT/);
+    expect(email?.body).not.toMatch(realClaims);
   });
 });
