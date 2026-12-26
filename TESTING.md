@@ -81,6 +81,7 @@ The testing system is structured across four complementary layers to guarantee b
 * **Journey 3**: Simulated mismatch journey verifying that zero emails are sent.
 * **Journey 4**: Input security neutralization and verification that placeholders contain zero city examples.
 * **Journey 5**: Failed alert emails are reported as not sent, in the evidence form and on the results page.
+* **Journey 6**: City figures are labelled as sample data on the results page, in the report, in the GeoJSON export, and in the alert email.
 
 ### E. Python Multi-Phase Integration & Network Suite (`tests/run_full_audit.py`)
 * 44 automated tests validating:
@@ -114,10 +115,10 @@ The testing system is structured across four complementary layers to guarantee b
 • Unit Tests              : 59 passed / 59 total
 • Component Tests         : 16 passed / 16 total
 • Accessibility Tests     :  3 passed /  3 total
-• E2E Playwright Journeys :  5 passed /  5 total
+• E2E Playwright Journeys :  6 passed /  6 total
 • System Security Audit   : 44 passed / 44 total (needs live Gmail; 42 without)
 --------------------------------------------------------------------------------
-TOTAL AUTOMATED TESTS     : 127 TOTAL (125 pass without live Gmail)
+TOTAL AUTOMATED TESTS     : 128 TOTAL (126 pass without live Gmail)
 ================================================================================
 ```
 

@@ -34,6 +34,8 @@ type CityPreset = {
   corridorSummary: string[];
 };
 
+// SAMPLE DATA: every figure, square and zone below is a hand-entered example, not a
+// measurement from the images. Anything that shows them must label them as sample data.
 const CITY_PRESETS: Record<string, CityPreset> = {
   amravati: {
     name: "Amravati",
@@ -564,6 +566,7 @@ export default function Home() {
     return polygonAreaM2(points);
   }, [points]);
 
+  // SAMPLE DATA: all inputs here are fixed examples, except the area of a boundary the user draws.
   const mathTelemetry = useMemo(() => {
     if (comparison?.preset) {
       const p = comparison.preset;
@@ -616,7 +619,8 @@ export default function Home() {
           after_requested: comparison.after,
           area_m2: markedAreaM2 || (comparison.preset ? comparison.preset.acquiredLandKm2 * 1_000_000 : null),
           area_hectares: markedAreaM2 ? m2ToHectares(markedAreaM2) : (comparison.preset ? comparison.preset.acquiredLandKm2 * 100 : null),
-          percent_land_acquired: comparison.preset ? `${comparison.preset.percentAcquired}% after ${comparison.preset.yearsCount} years` : undefined,
+          area_source: markedAreaM2 ? "measured_from_drawn_boundary" : comparison.preset ? "sample_value_not_measured" : null,
+          percent_land_acquired: comparison.preset ? `${comparison.preset.percentAcquired}% after ${comparison.preset.yearsCount} years (sample value, not measured)` : undefined,
           classification: points.length >= 3 ? "user_marked_review_area" : "imagery_extent",
           verified_impact: false,
           imagery: comparison.preset ? "High-Resolution Satellite Ground Observation" : "NASA GIBS MODIS Terra true color (250m)"
@@ -636,7 +640,10 @@ export default function Home() {
     if (!comparison) return;
     const loc = label(comparison.place);
     const preset = comparison.preset;
-    const content = `# GeoSENTINELAI — Scientific Change Detection Report
+    const content = `# GeoSENTINELAI — Sample Change Report
+
+> **SAMPLE DATA. Not a scientific report.** Unless marked "measured", the figures and zones below are built-in example values. They were not measured from satellite images and have not been verified.
+
 Generated: ${new Date().toISOString()}
 Target Location: ${loc}
 Coordinates: ${comparison.place.latitude.toFixed(4)}°N, ${comparison.place.longitude.toFixed(4)}°E
@@ -645,29 +652,30 @@ Observation Window: ${comparison.before} to ${comparison.after} (${preset ? pres
 
 ---
 
-## 1. Land Acquisition & Urban Encroachment Metrics
+## 1. Land Change Metrics (Sample Values)
 ${preset ? `- Initial Built-Up Footprint (Before): ${preset.initialBuiltUpKm2} km² (${preset.initialBuiltUpKm2 * 100} hectares)
 - Current Built-Up Footprint (After): ${preset.currentBuiltUpKm2} km² (${preset.currentBuiltUpKm2 * 100} hectares)
 - Total Land Acquired for Encroachment: +${preset.acquiredLandKm2} km² (+${preset.acquiredLandKm2 * 100} hectares)
 - Percentage of Land Acquired: ${preset.percentAcquired}% increase in built-up footprint after ${preset.yearsCount} years
 - Peri-Urban Buffer Acquired: ${preset.periUrbanBufferAcquiredPct}% of monitored peripheral agricultural buffer converted
-- Annualized Expansion Rate: +${preset.annualRatePct}% per year` : `- Detected Area (A_after): ${markedAreaM2 ? `${markedAreaM2.toFixed(1)} m² (${m2ToHectares(markedAreaM2).toFixed(2)} ha)` : "Simulation Baseline"}
+- Annualized Expansion Rate: +${preset.annualRatePct}% per year` : `- Area of Drawn Boundary: ${markedAreaM2 ? `${markedAreaM2.toFixed(1)} m² (${m2ToHectares(markedAreaM2).toFixed(2)} ha, measured)` : "None drawn"}
+- Baseline Area: 120000 m² (sample value)
 - Delta Area (ΔA): ${mathTelemetry.deltaAreaM2 ? `${mathTelemetry.deltaAreaM2.toFixed(1)} m²` : "N/A"}
 - Percentage Change: ${mathTelemetry.percentChange ? `${mathTelemetry.percentChange.toFixed(2)}%` : "N/A"}`}
 
 ---
 
-## 2. Identified Encroachment Corridors (Marked with Red Squares)
-${preset ? preset.corridorSummary.map(c => `- ${c}`).join("\n") : "- Manual review polygon drawn by operator"}
+## 2. ${preset ? "Sample Zones (Red Squares, Not Detected)" : "Marked Areas"}
+${preset ? preset.corridorSummary.map(c => `- ${c}`).join("\n") : markedAreaM2 ? "- Boundary drawn by the user" : "- None"}
 
 ---
 
-## 3. Mathematical Analysis & Equations
+## 3. Equations & Sample Inputs
 - Delta Area Equation: ΔA = A_after − A_before
 - Percentage Change Equation: Change (%) = (ΔA / A_before) × 100
 - Annualized Growth Equation: Growth (%) = ((A_after / A_before)^(1/t) − 1) × 100
-- Mean Slope Angle: ${mathTelemetry.slopeDeg ? `${mathTelemetry.slopeDeg.toFixed(1)}°` : "N/A"}
-- Spectral NDVI: ${mathTelemetry.ndvi ? mathTelemetry.ndvi.toFixed(3) : "N/A"}
+- Mean Slope Angle: ${mathTelemetry.slopeDeg ? `${mathTelemetry.slopeDeg.toFixed(1)}° (sample value)` : "N/A"}
+- Spectral NDVI: ${mathTelemetry.ndvi ? `${mathTelemetry.ndvi.toFixed(3)} (sample value)` : "N/A"}
 
 ---
 
@@ -700,31 +708,32 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
           : category === "flood"
           ? `+${preset.percentAcquired}% floodplain inundated (${preset.acquiredLandKm2} km² submerged)`
           : `+${preset.percentAcquired}% slope failure & debris runout (${preset.acquiredLandKm2} km² impacted)`)
-      : "Automated event threshold reached";
+      : null;
 
     const incidentId = `GS-${category.toUpperCase().slice(0, 3)}-${Date.now().toString().slice(-6)}`;
 
-    const subject = `[GeoSentinel AI Alert] CRITICAL: ${catLabel} at ${loc} (#${incidentId})`;
+    const subject = `[GeoSentinel AI] SAMPLE DATA, NOT A REAL INCIDENT: ${catLabel} at ${loc} (#${incidentId})`;
     const body = (
-      `GEOSENTINEL AI SATELLITE DISASTER INTELLIGENCE DISPATCH\n` +
-      `Incident ID: #${incidentId}\n` +
-      `Monitoring Domain: ${catLabel}\n` +
+      `SAMPLE DATA: THIS IS NOT A REAL INCIDENT. NO ACTION IS NEEDED.\n` +
+      `It was sent from the results page of the GeoSentinel AI website.\n\n` +
+      `Demo ID: #${incidentId}\n` +
+      `Category: ${catLabel}\n` +
       `Location: ${comparison.place.name}, ${comparison.place.admin1 || ""}\n` +
       `Coordinates: ${comparison.place.latitude.toFixed(4)}°N, ${comparison.place.longitude.toFixed(4)}°E\n` +
-      `Observation Timeframe: ${comparison.before} → ${comparison.after}\n\n` +
-      `Validated Findings:\n` +
-      `- ${impactText}\n` +
+      `Image Dates: ${comparison.before} → ${comparison.after}\n\n` +
+      `Sample values (built into the website, not measured or verified):\n` +
+      (impactText ? `- ${impactText}\n` : "") +
       `- Spectral NDVI: ${mathTelemetry.ndvi ? mathTelemetry.ndvi.toFixed(3) : "N/A"}\n` +
       `- Mean Slope Angle: ${mathTelemetry.slopeDeg ? `${mathTelemetry.slopeDeg.toFixed(1)}°` : "N/A"}\n` +
       `- Water Index (NDWI): ${mathTelemetry.ndwi ? mathTelemetry.ndwi.toFixed(2) : "N/A"}\n\n` +
-      `Dispatched To Verified Emergency Contacts:\n` +
-      recipients.map(r => `- ${r.email} [VERIFIED]`).join("\n") + `\n\n` +
-      `GeoSentinel AI Enterprise Disaster Intelligence Network`
+      (markedAreaM2 ? `Area of the boundary drawn by the user: ${m2ToHectares(markedAreaM2).toFixed(2)} ha (measured)\n\n` : "") +
+      `Sent to:\n` +
+      recipients.map(r => `- ${r.email}`).join("\n")
     );
 
     const emails = recipients.map(r => r.email);
     setSendingAlert(true);
-    showAlert(`Sending ${catLabel} alert for ${loc}…`, null);
+    showAlert(`Sending sample ${catLabel} alert for ${loc}…`, null);
     const result = await sendAlert({
       incidentId,
       location: loc,
@@ -732,10 +741,11 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
       score: preset ? preset.percentAcquired : 85.0,
       subject,
       body,
-      recipients: emails
+      recipients: emails,
+      simulated: true
     });
     setSendingAlert(false);
-    showAlert(`Incident #${incidentId}, ${catLabel} at ${loc}: ${describeAlert(result, emails)}`, result.status === "sent");
+    showAlert(`Sample alert #${incidentId}, ${catLabel} at ${loc}: ${describeAlert(result, emails)}`, result.status === "sent");
   }
 
   const alertBanner = alertMessage && (
@@ -864,7 +874,7 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
           <details>
             <summary>Sensor resolution & integrity guide</summary>
             <p>High-resolution satellite observation clearly reveals individual building construction, road expansion, and land conversion.</p>
-            <p>Squares highlight identified urban encroachment zones with verified land acquisition statistics.</p>
+            <p>Red squares and land-change figures are built-in sample data, not detected or verified changes.</p>
           </details>
 
           <div className="saas-badges">
@@ -885,11 +895,11 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                 <div className="orbital" aria-hidden="true"><span>+</span></div>
                 <div className="eyebrow">GEOSPATIAL AI INTELLIGENCE</div>
                 <h2>A place. Two dates.<br/><em>A clearer picture.</em></h2>
-                <p>Enter any city and region to inspect bi-temporal satellite change detection, identify urban encroachment areas marked with boundary squares, and calculate land acquisition statistics.</p>
+                <p>Enter any city and region to compare satellite images from two dates and measure an area you outline yourself. Land-change figures and marked squares are sample data.</p>
                 <div className="steps">
                   <span><b>01</b> Enter city & region</span>
                   <span><b>02</b> View Before / After satellite images</span>
-                  <span><b>03</b> Inspect land acquisition data</span>
+                  <span><b>03</b> Explore sample land-change data</span>
                 </div>
               </div>
 
@@ -907,7 +917,7 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                 <div className="result-heading" style={{ margin: 0 }}>
                   <div>
                     <div className="eyebrow">
-                      {category === "urban" ? "URBAN ENCROACHMENT DETECTION" : category === "flood" ? "FLOOD INUNDATION" : "LANDSLIDE SUSCEPTIBILITY"}
+                      {category === "urban" ? "URBAN ENCROACHMENT · SAMPLE DATA" : category === "flood" ? "FLOOD INUNDATION · SAMPLE DATA" : "LANDSLIDE SUSCEPTIBILITY · SAMPLE DATA"}
                     </div>
                     <h2>{comparison.place.name}</h2>
                     <p>{label(comparison.place)} · {comparison.place.latitude.toFixed(4)}°, {comparison.place.longitude.toFixed(4)}°</p>
@@ -948,7 +958,7 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                     }}
                     onClick={() => setShowSquares(s => !s)}
                   >
-                    {showSquares ? (category === "urban" ? "✓ Encroachment Squares ON" : category === "flood" ? "✓ Inundation Squares ON" : "✓ Slope Failure Squares ON") : "Squares OFF"}
+                    {showSquares ? (category === "urban" ? "✓ Sample Encroachment Squares ON" : category === "flood" ? "✓ Sample Inundation Squares ON" : "✓ Sample Slope Failure Squares ON") : "Sample Squares OFF"}
                   </button>
 
                   <div className="mode-toggle">
@@ -958,11 +968,23 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                 </div>
               </div>
 
-              {/* Prominent Findings Card */}
+              <div
+                className="sample-notice"
+                role="note"
+                style={{ background: "#fffbeb", border: "1px solid #f59e0b", color: "#92400e", borderRadius: "6px", padding: "10px 12px", margin: "0 0 15px", fontSize: "12px", lineHeight: 1.6 }}
+              >
+                <b>⚠️ Sample data: not measured from these images.</b>{" "}
+                {comparison.preset
+                  ? `The figures, red squares and zones shown for ${comparison.place.name} are built-in examples and have not been verified.`
+                  : "The baseline area, NDVI, NDWI and slope values below are built-in examples, the same for every place."}{" "}
+                Only the area of a boundary you draw yourself is measured.
+              </div>
+
+              {/* Sample Findings Card */}
               {comparison.preset && (
                 <div className="encroachment-results-card">
                   <div className="encroachment-badge-row">
-                    <span className="live-tag">AI Ground Change Detection</span>
+                    <span className="live-tag" style={{ background: "#b45309", color: "white" }}>Sample Data</span>
                     <span className="timeframe-tag">
                       {comparison.preset.yearsCount} {comparison.preset.yearsCount === 1 ? "Year" : "Years"} Interval ({comparison.preset.beforeDate.slice(0, 4)} → {comparison.preset.afterDate.slice(0, 4)})
                     </span>
@@ -979,7 +1001,8 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                           ? `of Land Acquired for Urban Encroachment after ${comparison.preset.yearsCount} Years`
                           : category === "flood"
                           ? `of Floodplain Inundated during Flood Event`
-                          : `of Terrain & Slope Impacted by Landslide Debris Avalanche`}
+                          : `of Terrain & Slope Impacted by Landslide Debris Avalanche`}{" "}
+                        (sample figure)
                       </span>
                     </div>
                     <div className="stat-sub">
@@ -1013,7 +1036,7 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                   </div>
 
                   <div className="corridors-list">
-                    <b>{category === "urban" ? "Major Encroachment Corridors (Marked with Red Squares on Satellite Imagery):" : category === "flood" ? "Major Inundation Corridors & Submerged Zones (Marked with Red Squares):" : "Critical Slope Failure & Debris Flow Zones (Marked with Red Squares):"}</b>
+                    <b>{category === "urban" ? "Sample Encroachment Corridors (Red Squares):" : category === "flood" ? "Sample Inundation Zones (Red Squares):" : "Sample Slope Failure & Debris Flow Zones (Red Squares):"}</b>
                     <ul>
                       {comparison.preset.corridorSummary.map((c, i) => (
                         <li key={i}>{c}</li>
@@ -1044,7 +1067,7 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                     categoryColor={categoryColor}
                     view3d={view3d}
                     kmWidth={comparison.width}
-                    squares={showSquares && comparison.preset ? comparison.preset.encroachmentSquares : undefined}
+                    squares={showSquares && comparison.preset ? comparison.preset.encroachmentSquares.map(sq => ({ ...sq, label: `SAMPLE: ${sq.label}` })) : undefined}
                     footerLabel={comparison.preset ? "High-Resolution Satellite Ground Observation" : undefined}
                     onPoint={p => setPoints(previous => [...previous, p])}
                   />
@@ -1054,14 +1077,14 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
               <div className="legend">
                 {comparison.preset ? (
                   <>
-                    <span><i style={{ borderColor: "#ef4444", background: "rgba(239, 68, 68, 0.22)" }} /> Red Squares: Urban Encroachment Areas</span>
+                    <span><i style={{ borderColor: "#ef4444", background: "rgba(239, 68, 68, 0.22)" }} /> Red Squares: Sample Areas (not detected)</span>
                     <span><i className="yellow" /> Yellow Circle: City Reference Center</span>
                     <span>High-Resolution Satellite Co-Registration</span>
                   </>
                 ) : (
                   <>
                     <span><i className="yellow" /> Reference city center & bounding box</span>
-                    <span><i style={{ borderColor: categoryColor, background: `${categoryColor}33` }} /> Detected {category} boundary</span>
+                    <span><i style={{ borderColor: categoryColor, background: `${categoryColor}33` }} /> Boundary you draw</span>
                     <span>NASA Terra MODIS · Co-registered WMS</span>
                   </>
                 )}
@@ -1084,8 +1107,8 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                       : points.length >= 3
                       ? `Marked Area: ${markedAreaM2 ? `${(markedAreaM2 / 10000).toFixed(2)} hectares (${(markedAreaM2 / 1000000).toFixed(3)} km²)` : "Calculating…"}. Shared across both satellite views.`
                       : comparison.preset
-                      ? `Encroachment squares automatically mark all detected land expansion corridors for ${comparison.place.name}. You can also draw custom boundary outlines.`
-                      : "Draw a polygon on either image to measure land surface change and calculate risk indices."}
+                      ? "The red squares are sample areas, not detected changes. Draw your own boundary to measure an area."
+                      : "Draw a polygon on either image to measure its area."}
                   </p>
                 </div>
                 <div className="tool-buttons">
@@ -1102,7 +1125,7 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                     Export GeoJSON
                   </button>
                   <button type="button" onClick={downloadReport} style={{ background: "#0f766e", color: "white", borderColor: "#0f766e" }}>
-                    Download Scientific Report (.md)
+                    Download Sample Report (.md)
                   </button>
                 </div>
               </div>
@@ -1111,10 +1134,14 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
               <div className="math-engine-card">
                 <h3>
                   <span>Mathematical & Theoretical Intelligence Engine</span>
-                  <span style={{ fontSize: "11px", fontWeight: "normal", color: "#64757b" }}>Rigorous Formulation</span>
+                  <span style={{ fontSize: "11px", fontWeight: "normal", color: "#92400e" }}>Sample Inputs</span>
                 </h3>
                 <p style={{ fontSize: "11px", color: "#64757b", margin: "0 0 10px" }}>
-                  Empirically computed metrics derived from spatial polygon measurements and multi-temporal satellite observations.
+                  {comparison.preset
+                    ? "These formulas use built-in sample values, not measurements from the images."
+                    : markedAreaM2
+                    ? "The area you drew is measured, but it is compared with a fixed sample baseline of 12 ha. NDVI, NDWI and slope are sample values."
+                    : "All values are built-in samples, not measurements from the images."}
                 </p>
                 <div className="formula-grid">
                   <div className="formula-box">
@@ -1168,12 +1195,12 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                   <div>
                     <h3 style={{ fontSize: "14px", margin: "0 0 4px" }}>Automated Email Notification System</h3>
                     <p style={{ fontSize: "11px", color: "#64757b", margin: 0 }}>
-                      Instant alert distribution when validated event criteria meet configured severity thresholds.
+                      Sends a demo email, marked as sample data, to the registered addresses.
                     </p>
                     <EmailRelayStatus title="SMTP Relay" />
                   </div>
                   <button type="button" className="alert-test-btn" onClick={sendAlertEmail} disabled={sendingAlert}>
-                    ⚡ Dispatch Alert to Registered Emails
+                    ⚡ Send Sample Alert to Registered Emails
                   </button>
                 </div>
                 {alertBanner}
@@ -1205,13 +1232,13 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                       <b>Multi-Year Encroachment Transition Window</b>
                       <p>
                         {comparison.preset
-                          ? `${comparison.preset.yearsCount}-year rapid development phase resulting in +${comparison.preset.percentAcquired}% built-up land acquisition.`
+                          ? `${comparison.preset.yearsCount}-year sample scenario with a +${comparison.preset.percentAcquired}% change (sample figure, not measured).`
                           : "Continuous multi-temporal tracking across satellite observation epochs."}
                       </p>
                     </div>
                     <div className="timeline-node">
                       <b>{comparison.after} · Current Observation</b>
-                      <p>Target scene acquisition. Verified urban expansion with red bounding square annotations.</p>
+                      <p>{comparison.preset ? "Later satellite scene. The red squares are sample areas, not verified changes." : "Later satellite scene."}</p>
                     </div>
                   </div>
                 </section>
