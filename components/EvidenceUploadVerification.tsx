@@ -108,7 +108,7 @@ export default function EvidenceUploadVerification({
     setAlertResult(null);
     setProgressStep(1);
 
-    // Multi-phase satellite verification simulation with real algorithmic checks
+    // DEMO: the steps below are timed delays. The photo is never analysed.
     await new Promise((r) => setTimeout(r, 700));
     setProgressStep(2);
 
@@ -117,11 +117,10 @@ export default function EvidenceUploadVerification({
 
     await new Promise((r) => setTimeout(r, 700));
 
-    // Determine verification match based on photo relevance & location alignment
+    // DEMO: the outcome depends only on the location and file name, and the score is random.
     const locLower = (locationName || currentCity || "").toLowerCase();
     const fnameLower = evidenceFileName.toLowerCase();
 
-    // Check if the uploaded evidence correlates with the satellite dataset
     let isMatch = false;
     let computedScore = 0;
 
@@ -136,7 +135,6 @@ export default function EvidenceUploadVerification({
       isMatch = true;
       computedScore = +(84 + Math.random() * 11).toFixed(1); // 84 - 95%
     } else {
-      // Analyze file characteristics
       computedScore = +(30 + Math.random() * 32).toFixed(1); // < 75%
       isMatch = computedScore >= 75;
     }
@@ -149,28 +147,27 @@ export default function EvidenceUploadVerification({
       setVerificationState("matched");
 
       const logs = [
-        `[SATELLITE CROSS-CHECK] Co-registered with current high-resolution satellite imagery for ${locationName || "Monitored AOI"}.`,
-        `[FEATURE ALIGNMENT] Structural edge & spectral reflectance match confidence: ${computedScore}% (Threshold: 75.0%).`,
-        `[STATUS: VERIFIED] Ground evidence verified by satellite observation.`
+        `[DEMO] The photo was not analysed or compared with satellite imagery.`,
+        `[DEMO] "${locationName || "This location"}" counts as a match in this demo.`,
+        `[DEMO] Score ${computedScore}% is a random number, not a measurement.`
       ];
       setAuditLog(logs);
 
       // Send the alert email and report what actually happened to it
       const emails = recipients.map((r) => r.email);
       const catTitle = category === "urban" ? "ILLEGAL URBAN ENCROACHMENT" : category === "flood" ? "FLOOD INUNDATION" : "LANDSLIDE COLLAPSE";
-      const subject = `[GeoSentinel AI] VERIFIED CITIZEN EVIDENCE: ${catTitle} at ${locationName} (#${id})`;
+      const subject = `[GeoSentinel AI] DEMO, NOT A REAL INCIDENT: ${catTitle} at ${locationName} (#${id})`;
       const body = (
-        `GEOSENTINEL AI MULTI-AGENCY AUTHORITY DISPATCH\n` +
-        `Incident Verification ID: #${id}\n` +
+        `DEMO MESSAGE: THIS IS NOT A REAL INCIDENT. NO ACTION IS NEEDED.\n` +
+        `It was sent by a simulated evidence check on the GeoSentinel AI website.\n\n` +
+        `Demo ID: #${id}\n` +
         `Category: ${catTitle}\n` +
         `Location: ${locationName}\n` +
-        `Satellite Verification Score: ${computedScore}% (CONFIRMED MATCH)\n` +
+        `Simulated Score: ${computedScore}% (random number)\n` +
         `Evidence File: ${evidenceFileName} (${evidenceFileSize})\n` +
         `Timestamp: ${new Date().toISOString()}\n\n` +
-        `Satellite Verification Summary:\n` +
-        `Ground evidence successfully cross-referenced with latest high-resolution satellite sensor observation.\n` +
-        `Incident confirmed as genuine. Emergency action requested.\n\n` +
-        `Designated Emergency Mailboxes:\n` +
+        `The submitted photo was not analysed or compared with satellite data, and nothing about this report has been verified.\n\n` +
+        `Sent to:\n` +
         recipients.map((r) => `- ${r.email}`).join("\n")
       );
 
@@ -181,7 +178,8 @@ export default function EvidenceUploadVerification({
         score: computedScore,
         subject,
         body,
-        recipients: emails
+        recipients: emails,
+        simulated: true
       });
       const summary = describeAlert(result, emails);
 
@@ -191,14 +189,14 @@ export default function EvidenceUploadVerification({
         setAuditLog([...logs, `[ALERT EMAIL: ${result.status.toUpperCase()}] ${summary}`]);
       }
 
-      onAlertResult?.(`Incident #${id} at ${locationName} (${computedScore}% satellite match): ${summary}`, result.status === "sent");
+      onAlertResult?.(`Demo evidence check #${id} at ${locationName} (simulated match): ${summary}`, result.status === "sent");
     } else {
       setVerificationState("discarded");
       const logs = [
-        `[SATELLITE CROSS-CHECK] Queried latest satellite sensor raster for ${locationName || "specified location"}.`,
-        `[FEATURE ALIGNMENT] Feature correlation score: ${computedScore}% (Below required 75.0% verification threshold).`,
-        `[STATUS: DISCARDED] Ground photo features do NOT correlate with current satellite observation.`,
-        `[NO ALERT SENT] Submission automatically discarded to protect emergency resources from false alarms.`
+        `[DEMO] The photo was not analysed or compared with satellite imagery.`,
+        `[DEMO] "${locationName || "This location"}" does not count as a match in this demo.`,
+        `[DEMO] Score ${computedScore}% is a random number, not a measurement.`,
+        `[NO ALERT SENT] The demo only emails an alert after a simulated match.`
       ];
       setAuditLog(logs);
     }
@@ -239,13 +237,21 @@ export default function EvidenceUploadVerification({
     <div className="evidence-portal-card">
       <div className="evidence-portal-header">
         <div>
-          <div className="eyebrow" style={{ color: "#0f766e" }}>INTELLIGENT EVIDENCE CROSS-VERIFICATION</div>
-          <h3>Upload Ground Evidence & Satellite AI Verification</h3>
+          <div className="eyebrow" style={{ color: "#0f766e" }}>INTELLIGENT EVIDENCE CROSS-VERIFICATION · DEMO</div>
+          <h3>Upload Ground Evidence & Satellite AI Verification (Simulated)</h3>
           <p style={{ fontSize: "12px", color: "#64757b", margin: 0, lineHeight: 1.6 }}>
             Upload citizen, field, or drone photos of illegal urban encroachment, flood inundation, or landslides.
-            Submissions are <b>cross-checked against the latest satellite ground observation data</b>. Verified matches
-            automatically trigger high-priority alerts to authorities; non-matching submissions are <b>automatically discarded</b>.
+            A simulated match sends a demo email to the registered addresses; a simulated mismatch is discarded.
           </p>
+          <div
+            className="demo-notice"
+            role="note"
+            style={{ background: "#fffbeb", border: "1px solid #f59e0b", color: "#92400e", borderRadius: "6px", padding: "10px 12px", marginTop: "10px", fontSize: "12px", lineHeight: 1.6 }}
+          >
+            <b>⚠️ Demo only: this check is simulated.</b> Your photo is not analysed or compared with satellite data.
+            The result depends only on the location and file name, and the score is a random number.
+            In a real emergency, contact the authorities directly.
+          </div>
           <EmailRelayStatus title="SMTP Dispatch Relay" />
         </div>
 
@@ -256,7 +262,7 @@ export default function EvidenceUploadVerification({
             style={{ background: "#ecfdf5", border: "1px solid #10b981", color: "#047857", padding: "6px 10px", fontSize: "11px", fontWeight: 700, borderRadius: "5px" }}
             onClick={() => loadSample(true)}
           >
-            ✓ Test Matching Evidence (Sends Alert)
+            ✓ Test Matching Evidence (Sends Demo Email)
           </button>
           <button
             type="button"
@@ -324,7 +330,7 @@ export default function EvidenceUploadVerification({
               </button>
             </div>
             <p style={{ fontSize: "11px", color: "#64748b", margin: "4px 0 10px" }}>
-              File Size: {evidenceFileSize} · Ready for satellite cross-correlation
+              File Size: {evidenceFileSize} · Ready for the simulated check
             </p>
 
             <button
@@ -333,7 +339,7 @@ export default function EvidenceUploadVerification({
               disabled={verificationState === "analyzing" || sending}
               onClick={runVerification}
             >
-              {verificationState === "analyzing" ? "Cross-Verifying with Satellite Data…" : "🔍 Verify Evidence against Satellite Data"}
+              {verificationState === "analyzing" ? "Running Simulated Check…" : "🔍 Run Simulated Satellite Check"}
             </button>
           </div>
         </div>
@@ -344,39 +350,39 @@ export default function EvidenceUploadVerification({
         <div style={{ background: "#f8fafc", border: "1px solid #cbd5e1", borderRadius: "6px", padding: "16px", marginTop: "14px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
             <span className="source-dot" style={{ background: "#0f766e", width: "10px", height: "10px" }} />
-            <b style={{ fontSize: "12px", color: "#0f172a" }}>Satellite Verification Pipeline in Progress…</b>
+            <b style={{ fontSize: "12px", color: "#0f172a" }}>Simulated Satellite Check in Progress…</b>
           </div>
           <div style={{ fontSize: "11px", color: "#475569", lineHeight: 1.8 }}>
             <div style={{ fontWeight: progressStep >= 1 ? 700 : 400, color: progressStep >= 1 ? "#0f766e" : "#94a3b8" }}>
-              ✓ Step 1: Extracting visual feature descriptors, structural boundaries, and geo-signatures
+              ✓ Step 1 (simulated): Read the features in the photo
             </div>
             <div style={{ fontWeight: progressStep >= 2 ? 700 : 400, color: progressStep >= 2 ? "#0f766e" : "#94a3b8" }}>
-              {progressStep >= 2 ? "✓" : "○"} Step 2: Querying corresponding Sentinel-2 / Landsat raster observation for {locationName || "target AOI"}
+              {progressStep >= 2 ? "✓" : "○"} Step 2 (simulated): Find satellite imagery for {locationName || "the location"}
             </div>
             <div style={{ fontWeight: progressStep >= 3 ? 700 : 400, color: progressStep >= 3 ? "#0f766e" : "#94a3b8" }}>
-              {progressStep >= 3 ? "✓" : "○"} Step 3: Evaluating structural correlation, edge alignment, and hazard signature matching
+              {progressStep >= 3 ? "✓" : "○"} Step 3 (simulated): Compare the photo with the imagery
             </div>
           </div>
         </div>
       )}
 
-      {/* MATCH CONFIRMED RESULT */}
+      {/* SIMULATED MATCH */}
       {verificationState === "matched" && (
         <div className="verification-result-box match">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
             <div>
-              <span style={{ background: "#10b981", color: "white", padding: "4px 9px", borderRadius: "4px", fontSize: "10px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                ✓ VERIFIED BY SATELLITE INTELLIGENCE
+              <span style={{ background: "#b45309", color: "white", padding: "4px 9px", borderRadius: "4px", fontSize: "10px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                Demo · Simulated match
               </span>
               <h4 style={{ fontSize: "17px", margin: "8px 0 4px", color: "#065f46" }}>
-                Ground Evidence Confirmed by Satellite Ground Observation
+                Simulated Match: This Evidence Has Not Been Verified
               </h4>
               <p style={{ fontSize: "12px", color: "#047857", margin: 0 }}>
-                Incident ID: <b>#{incidentId}</b> · Location: <b>{locationName}</b>
+                Demo ID: <b>#{incidentId}</b> · Location: <b>{locationName}</b>
               </p>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: "10px", textTransform: "uppercase", color: "#047857", fontWeight: 700 }}>Satellite Correlation</div>
+              <div style={{ fontSize: "10px", textTransform: "uppercase", color: "#047857", fontWeight: 700 }}>Simulated Score (random)</div>
               <div className="match-score-badge" style={{ color: "#047857" }}>{matchScore}%</div>
             </div>
           </div>
@@ -402,7 +408,7 @@ export default function EvidenceUploadVerification({
           </div>
 
           <div style={{ fontSize: "11px", color: "#047857", background: "#f0fdf4", padding: "10px", borderRadius: "4px" }}>
-            <b>Verification Audit Trail:</b>
+            <b>Demo Log:</b>
             {auditLog.map((log, i) => (
               <div key={i} style={{ marginTop: "2px" }}>{log}</div>
             ))}
@@ -410,23 +416,23 @@ export default function EvidenceUploadVerification({
         </div>
       )}
 
-      {/* DISCARDED RESULT */}
+      {/* SIMULATED MISMATCH */}
       {verificationState === "discarded" && (
         <div className="verification-result-box discarded">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "10px" }}>
             <div>
-              <span style={{ background: "#ef4444", color: "white", padding: "4px 9px", borderRadius: "4px", fontSize: "10px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-                ✕ SUBMISSION AUTOMATICALLY DISCARDED
+              <span style={{ background: "#b45309", color: "white", padding: "4px 9px", borderRadius: "4px", fontSize: "10px", fontWeight: 800, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+                Demo · Simulated mismatch
               </span>
               <h4 style={{ fontSize: "17px", margin: "8px 0 4px", color: "#991b1b" }}>
-                Satellite Cross-Verification Failed
+                Simulated Mismatch: This Evidence Has Not Been Checked
               </h4>
               <p style={{ fontSize: "12px", color: "#b91c1c", margin: 0 }}>
-                Location: <b>{locationName || "Reported AOI"}</b> · Incongruent with latest satellite observation
+                Location: <b>{locationName || "Reported AOI"}</b>
               </p>
             </div>
             <div style={{ textAlign: "right" }}>
-              <div style={{ fontSize: "10px", textTransform: "uppercase", color: "#b91c1c", fontWeight: 700 }}>Correlation Score</div>
+              <div style={{ fontSize: "10px", textTransform: "uppercase", color: "#b91c1c", fontWeight: 700 }}>Simulated Score (random)</div>
               <div className="match-score-badge" style={{ color: "#dc2626" }}>{matchScore}%</div>
               <small style={{ fontSize: "9px", color: "#991b1b" }}>Minimum 75.0% required</small>
             </div>
@@ -434,17 +440,16 @@ export default function EvidenceUploadVerification({
 
           <div style={{ background: "#ffffff", border: "1px solid #fecaca", borderRadius: "6px", padding: "14px", margin: "14px 0" }}>
             <b style={{ fontSize: "12px", color: "#991b1b" }}>
-              🛡️ Safeguard Policy: Zero Alerts Transmitted
+              No Alert Sent
             </b>
             <p style={{ fontSize: "11px", color: "#7f1d1d", margin: "4px 0 0", lineHeight: 1.6 }}>
-              The uploaded ground evidence photo features do NOT correlate with current high-resolution satellite imagery
-              data for this location. To prevent false alarms and resource diversion, <b>no alert emails were sent to authorities</b>,
-              and this submission has been purged from the active incident queue.
+              This demo did not analyse the photo, so this result says nothing about whether the report is true.{" "}
+              <b>No alert emails were sent to authorities.</b> If this is a real incident, contact them directly.
             </p>
           </div>
 
           <div style={{ fontSize: "11px", color: "#7f1d1d", background: "#fff5f5", padding: "10px", borderRadius: "4px" }}>
-            <b>System Decision Log:</b>
+            <b>Demo Log:</b>
             {auditLog.map((log, i) => (
               <div key={i} style={{ marginTop: "2px" }}>{log}</div>
             ))}

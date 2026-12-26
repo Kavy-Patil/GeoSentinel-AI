@@ -25,7 +25,7 @@ function mockEmailServer({ configured = true, status = 200, body }: { configured
 async function verifyMatchingEvidence(onAlertResult = vi.fn()) {
   render(<EvidenceUploadVerification currentCategory="urban" recipients={mockRecipients} onAlertResult={onAlertResult} />);
   fireEvent.click(screen.getByText(/✓ Test Matching Evidence/i));
-  fireEvent.click(screen.getByText(/🔍 Verify Evidence against Satellite Data/i));
+  fireEvent.click(screen.getByText(/🔍 Run Simulated Satellite Check/i));
   await waitFor(() => expect(onAlertResult).toHaveBeenCalledTimes(1), { timeout: 5000 });
   return onAlertResult;
 }
@@ -97,21 +97,21 @@ describe("EvidenceUploadVerification Component", () => {
     expect(screen.getByText(/ground_illegal_construction_photo\.jpg/i)).toBeInTheDocument();
 
     // 2. Click verify action button
-    const verifyBtn = screen.getByText(/🔍 Verify Evidence against Satellite Data/i);
+    const verifyBtn = screen.getByText(/🔍 Run Simulated Satellite Check/i);
     fireEvent.click(verifyBtn);
 
     // 3. Verify analyzing pipeline appears
-    expect(screen.getByText(/Satellite Verification Pipeline in Progress/i)).toBeInTheDocument();
+    expect(screen.getByText(/Simulated Satellite Check in Progress/i)).toBeInTheDocument();
 
     // 4. Wait for match outcome
     await waitFor(
       () => {
-        expect(screen.getByText(/VERIFIED BY SATELLITE INTELLIGENCE/i)).toBeInTheDocument();
+        expect(screen.getByText(/Demo · Simulated match/i)).toBeInTheDocument();
       },
       { timeout: 4000 }
     );
 
-    expect(screen.getByText(/Ground Evidence Confirmed by Satellite Ground Observation/i)).toBeInTheDocument();
+    expect(screen.getByText(/This Evidence Has Not Been Verified/i)).toBeInTheDocument();
     expect(await screen.findByText(/✓ Alert email sent to authorities/i)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
@@ -157,6 +157,30 @@ describe("EvidenceUploadVerification Component", () => {
     expect(onAlertResult).toHaveBeenCalledWith(expect.any(String), false);
   }, 15000);
 
+  it("labels the check as simulated before anything is uploaded", () => {
+    render(<EvidenceUploadVerification currentCategory="urban" recipients={mockRecipients} />);
+    const notice = screen.getByRole("note");
+    expect(notice).toHaveTextContent(/Demo only: this check is simulated/);
+    expect(notice).toHaveTextContent(/not analysed or compared with satellite data/);
+    expect(notice).toHaveTextContent(/random number/);
+  });
+
+  it("never claims real verification, on screen or in the email", async () => {
+    const fetchMock = mockEmailServer();
+    await verifyMatchingEvidence();
+    const realClaims = /verified by satellite|confirmed match|confirmed as genuine|satellite match\b|cross-referenced|emergency action requested/i;
+
+    expect(document.body).not.toHaveTextContent(realClaims);
+    expect(screen.getByRole("note")).toBeInTheDocument();
+
+    const [, init] = fetchMock.mock.calls.find(([url]) => url === "/api/send-alert") as unknown as [string, RequestInit];
+    const email = JSON.parse(init.body as string);
+    expect(email.simulated).toBe(true);
+    expect(email.subject).toMatch(/DEMO, NOT A REAL INCIDENT/);
+    expect(email.body).toMatch(/^DEMO MESSAGE: THIS IS NOT A REAL INCIDENT/);
+    expect(email.body).not.toMatch(realClaims);
+  }, 15000);
+
   it("shows whether the email relay is really set up", async () => {
     const { unmount } = render(<EvidenceUploadVerification currentCategory="urban" recipients={mockRecipients} />);
     expect(await screen.findByText(/Status: CONFIGURED/)).toBeInTheDocument();
@@ -184,19 +208,19 @@ describe("EvidenceUploadVerification Component", () => {
     expect(screen.getByText(/unrelated_offsite_photo_test\.jpg/i)).toBeInTheDocument();
 
     // 2. Click verify action button
-    const verifyBtn = screen.getByText(/🔍 Verify Evidence against Satellite Data/i);
+    const verifyBtn = screen.getByText(/🔍 Run Simulated Satellite Check/i);
     fireEvent.click(verifyBtn);
 
     // 3. Wait for discard outcome
     await waitFor(
       () => {
-        expect(screen.getAllByText(/SUBMISSION AUTOMATICALLY DISCARDED/i).length).toBeGreaterThan(0);
+        expect(screen.getAllByText(/Demo · Simulated mismatch/i).length).toBeGreaterThan(0);
       },
       { timeout: 8000 }
     );
 
-    expect(screen.getByText(/Satellite Cross-Verification Failed/i)).toBeInTheDocument();
-    expect(screen.getByText(/Safeguard Policy: Zero Alerts Transmitted/i)).toBeInTheDocument();
+    expect(screen.getByText(/This Evidence Has Not Been Checked/i)).toBeInTheDocument();
+    expect(screen.getByText(/^No Alert Sent$/i)).toBeInTheDocument();
     expect(screen.getByText(/no alert emails were sent to authorities/i)).toBeInTheDocument();
 
     // Zero alerts sent callback
