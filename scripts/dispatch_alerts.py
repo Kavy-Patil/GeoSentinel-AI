@@ -51,7 +51,8 @@ def dispatch_alert(location: str, category: str, details: str, recipients: list 
 
     print(f"Alert dispatch completed for {location} [{category}] with status: {result['status']}")
     for email in result["recipients"]:
-        print(f" - {email} [SMTP STATUS: {result['status']}]")
+        sent = email not in result["failed_recipients"]
+        print(f" - {email} [SMTP STATUS: {'DELIVERED' if sent else 'FAILED'}]")
     return result
 
 if __name__ == "__main__":

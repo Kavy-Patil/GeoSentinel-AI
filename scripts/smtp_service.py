@@ -134,21 +134,25 @@ def send_alert_email(
     msg.attach(MIMEText(body_html, "html", "utf-8"))
 
     # Connect to Gmail SMTP & dispatch
+    failed_recipients = []
     try:
         if not SMTP_PASS:
-            raise RuntimeError("GEOSENTINEL_SMTP_PASS is not set; email was not sent")
+            raise RuntimeError("Email is not set up on the server (GEOSENTINEL_SMTP_PASS is not set).")
         context = ssl.create_default_context()
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as server:
             server.ehlo()
             server.starttls(context=context)
             server.ehlo()
             server.login(SMTP_USER, SMTP_PASS)
-            server.sendmail(SMTP_USER, targets, msg.as_string())
+            # sendmail() returns the recipients the server refused, if only some were
+            refused = server.sendmail(SMTP_USER, targets, msg.as_string())
 
-        status = "DELIVERED"
-        error_detail = None
+        failed_recipients = [t for t in targets if t in refused]
+        status = "PARTIAL" if failed_recipients else "DELIVERED"
+        error_detail = "The mail server refused some recipients." if failed_recipients else None
     except Exception as exc:
         status = "FAILED"
+        failed_recipients = targets
         error_detail = str(exc)
 
     # Record dispatch log
@@ -157,6 +161,7 @@ def send_alert_email(
         "timestamp": timestamp,
         "subject": subject,
         "recipients": targets,
+        "failed_recipients": failed_recipients,
         "sender": SMTP_USER,
         "smtp_host": SMTP_HOST,
         "status": status,
