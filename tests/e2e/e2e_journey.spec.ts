@@ -1,4 +1,9 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+// Always fake the email reply, so these tests can never email real recipients.
+async function mockEmail(page: Page, status: number, body: object) {
+  await page.route("**/api/send-alert", (route) => route.fulfill({ status, json: body }));
+}
 
 test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
   test.beforeEach(async ({ page }) => {
@@ -30,6 +35,7 @@ test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
   });
 
   test("Journey 2: Citizen Evidence Upload & Verified Satellite Match Protocol", async ({ page }) => {
+    await mockEmail(page, 200, { success: true, status: "DELIVERED", failedRecipients: [] });
     const portal = page.locator(".evidence-portal-card");
     await expect(portal).toBeVisible();
 
@@ -49,7 +55,7 @@ test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
     const resultBox = page.locator(".verification-result-box.match");
     await expect(resultBox).toBeVisible({ timeout: 10000 });
     await expect(resultBox).toContainText("VERIFIED BY SATELLITE INTELLIGENCE");
-    await expect(resultBox).toContainText("Automated High-Priority Alert Transmitted to Designated Authorities");
+    await expect(resultBox).toContainText("Alert email sent to authorities");
     await expect(resultBox).toContainText("mishrasakshamm14@gmail.com");
   });
 
@@ -82,5 +88,26 @@ test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
     // Browser renders literal string without executing
     expect(val).toContain("Test AOI");
     // Ensure no alert dialog popped up
+  });
+
+  test("Journey 5: Failed Alert Emails Are Never Reported as Sent", async ({ page }) => {
+    await mockEmail(page, 500, { success: false, status: "FAILED", error: "Mail login failed." });
+
+    // Evidence form
+    await page.locator("button", { hasText: "✓ Test Matching Evidence" }).click();
+    await page.locator("button.verify-action-btn").click();
+    const evidenceResult = page.locator(".alert-email-result");
+    await expect(evidenceResult).toContainText("Alert email NOT sent", { timeout: 10000 });
+    await expect(evidenceResult).toContainText("Mail login failed.");
+    await expect(page.locator("body")).not.toContainText(/250 OK|Delivered|Alert email sent/i);
+
+    // Dispatch button on the results page
+    await page.locator("#city").fill("Pune");
+    await page.locator("button[type=submit]").click();
+    await page.locator("button.alert-test-btn").click();
+    const banner = page.locator(".notifications-box .alert-banner");
+    await expect(banner).toContainText("URBAN ENCROACHMENT at Pune: Alert email was NOT sent. Mail login failed.");
+    await expect(banner).toBeInViewport();
+    await expect(page.locator("body")).not.toContainText(/250 OK|DISPATCH CONFIRMED|successfully delivered/i);
   });
 });

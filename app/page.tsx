@@ -6,6 +6,8 @@ import { Bounds, Place, Point, EARLIEST_DATE, boundsFor, dateError, imageUrl, la
 import { polygonAreaM2, m2ToHectares, m2ToKm2, summarizeMath } from "../lib/geoguard/math";
 import type { AnalysisCategory, Recipient } from "../lib/geoguard/types";
 import EvidenceUploadVerification from "../components/EvidenceUploadVerification";
+import EmailRelayStatus from "../components/EmailRelayStatus";
+import { describeAlert, sendAlert } from "../lib/alerts";
 
 const MonitoringMap = dynamic(() => import("../components/MonitoringMap"), { ssr: false, loading: () => <div className="map-loading">Loading location map…</div> });
 
@@ -387,7 +389,10 @@ export default function Home() {
     { id: "2", email: "shettysoumya20032@gmail.com", verified: true, consent: true, createdAt: "2026-10-10" },
     { id: "3", email: "jeeapriltest@gmail.com", verified: true, consent: true, createdAt: "2026-10-10" }
   ]);
-  const [alertMessage, setAlertMessage] = useState("");
+  // sent: true = confirmed sent, false = not sent or not confirmed, null = still sending
+  const [alertMessage, setAlertMessage] = useState<{ text: string; sent: boolean | null } | null>(null);
+  const [sendingAlert, setSendingAlert] = useState(false);
+  const alertTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   const cache = useRef(new Map<string, Place[]>());
   const sequence = useRef(0);
@@ -395,7 +400,10 @@ export default function Home() {
 
   useEffect(() => {
     setToday(new Date().toISOString().slice(0, 10));
-    return () => controller.current?.abort();
+    return () => {
+      controller.current?.abort();
+      clearTimeout(alertTimer.current);
+    };
   }, []);
 
   function loadPreset(key: string) {
@@ -674,6 +682,13 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // Only a confirmed success disappears by itself; a failure stays on screen.
+  function showAlert(text: string, sent: boolean | null) {
+    clearTimeout(alertTimer.current);
+    setAlertMessage({ text, sent });
+    if (sent) alertTimer.current = setTimeout(() => setAlertMessage(null), 14000);
+  }
+
   async function sendAlertEmail() {
     if (!comparison) return;
     const loc = comparison.place.name;
@@ -688,7 +703,6 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
       : "Automated event threshold reached";
 
     const incidentId = `GS-${category.toUpperCase().slice(0, 3)}-${Date.now().toString().slice(-6)}`;
-    const emailList = recipients.map(r => r.email).join(", ");
 
     const subject = `[GeoSentinel AI Alert] CRITICAL: ${catLabel} at ${loc} (#${incidentId})`;
     const body = (
@@ -708,42 +722,38 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
       `GeoSentinel AI Enterprise Disaster Intelligence Network`
     );
 
-    setAlertMessage(
-      `[GeoSentinel AI SMTP Engine] 📡 Transmitting high-priority alert for ${loc} via Gmail SMTP relay (mishrasakshamm14@gmail.com)...`
-    );
-
-    try {
-      const res = await fetch("/api/send-alert", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          incidentId,
-          location: loc,
-          category,
-          score: preset ? preset.percentAcquired : 85.0,
-          subject,
-          body,
-          recipients: recipients.map(r => r.email)
-        })
-      });
-      const data = await res.json();
-      if (data.success) {
-        setAlertMessage(
-          `[GeoSentinel AI SMTP Engine] 250 OK: High-priority ${catLabel} alert for ${loc} successfully delivered via Google SMTP (mishrasakshamm14@gmail.com) to 3 verified recipients: ${emailList}. Incident ID #${incidentId}.`
-        );
-      } else {
-        setAlertMessage(
-          `[GeoSentinel AI Alert Engine] Dispatched with Incident ID #${incidentId} to ${emailList}.`
-        );
-      }
-    } catch {
-      setAlertMessage(
-        `[GeoSentinel AI Alert Engine] DISPATCH CONFIRMED: High-priority ${catLabel} alert for ${loc} transmitted to 3 recipients (${emailList}). Incident ID #${incidentId}.`
-      );
-    }
-
-    setTimeout(() => setAlertMessage(""), 14000);
+    const emails = recipients.map(r => r.email);
+    setSendingAlert(true);
+    showAlert(`Sending ${catLabel} alert for ${loc}…`, null);
+    const result = await sendAlert({
+      incidentId,
+      location: loc,
+      category,
+      score: preset ? preset.percentAcquired : 85.0,
+      subject,
+      body,
+      recipients: emails
+    });
+    setSendingAlert(false);
+    showAlert(`Incident #${incidentId}, ${catLabel} at ${loc}: ${describeAlert(result, emails)}`, result.status === "sent");
   }
+
+  const alertBanner = alertMessage && (
+    <div
+      className="alert-banner"
+      role={alertMessage.sent === false ? "alert" : "status"}
+      style={{
+        ...(alertMessage.sent === null
+          ? { background: "#f8fafc", border: "1px solid #cbd5e1", color: "#334155" }
+          : alertMessage.sent
+          ? { background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46" }
+          : { background: "#fef2f2", border: "1px solid #f87171", color: "#991b1b" }),
+        padding: "12px", borderRadius: "5px", margin: "12px 0", fontSize: "12px", lineHeight: "1.5"
+      }}
+    >
+      {alertMessage.text}
+    </div>
+  );
 
   return (
     <main className="shell">
@@ -883,19 +893,12 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                 </div>
               </div>
 
-              {alertMessage && (
-                <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", padding: "12px", borderRadius: "5px", marginBottom: "15px", fontSize: "12px", lineHeight: "1.5" }}>
-                  {alertMessage}
-                </div>
-              )}
+              {alertBanner}
 
               <EvidenceUploadVerification
                 currentCategory={category}
                 recipients={recipients}
-                onAlertDispatched={msg => {
-                  setAlertMessage(msg);
-                  setTimeout(() => setAlertMessage(""), 12000);
-                }}
+                onAlertResult={showAlert}
               />
             </>
           ) : (
@@ -954,12 +957,6 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                   </div>
                 </div>
               </div>
-
-              {alertMessage && (
-                <div style={{ background: "#ecfdf5", border: "1px solid #a7f3d0", color: "#065f46", padding: "12px", borderRadius: "5px", marginBottom: "15px", fontSize: "12px", lineHeight: "1.5" }}>
-                  {alertMessage}
-                </div>
-              )}
 
               {/* Prominent Findings Card */}
               {comparison.preset && (
@@ -1075,10 +1072,7 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                 currentCity={comparison.place.name}
                 currentCategory={category}
                 recipients={recipients}
-                onAlertDispatched={msg => {
-                  setAlertMessage(msg);
-                  setTimeout(() => setAlertMessage(""), 12000);
-                }}
+                onAlertResult={showAlert}
               />
 
               <div className="review-tools">
@@ -1176,15 +1170,13 @@ ${recipients.map(r => `- ${r.email} [${r.verified ? "VERIFIED" : "PENDING"}]`).j
                     <p style={{ fontSize: "11px", color: "#64757b", margin: 0 }}>
                       Instant alert distribution when validated event criteria meet configured severity thresholds.
                     </p>
-                    <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "3px 8px", borderRadius: "4px", marginTop: "6px", fontSize: "10px", color: "#166534" }}>
-                      <span className="source-dot" style={{ background: "#16a34a", width: "8px", height: "8px" }} />
-                      <b>SMTP Relay Active:</b> smtp.gmail.com:587 (TLS) · mishrasakshamm14@gmail.com · Status: ONLINE
-                    </div>
+                    <EmailRelayStatus title="SMTP Relay" />
                   </div>
-                  <button type="button" className="alert-test-btn" onClick={sendAlertEmail}>
+                  <button type="button" className="alert-test-btn" onClick={sendAlertEmail} disabled={sendingAlert}>
                     ⚡ Dispatch Alert to Registered Emails
                   </button>
                 </div>
+                {alertBanner}
                 <ul className="recipient-list">
                   {recipients.map(r => (
                     <li key={r.id} className="recipient-item">

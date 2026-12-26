@@ -1,12 +1,15 @@
 "use client";
 import { useState, useRef, ChangeEvent, DragEvent } from "react";
 import type { AnalysisCategory, Recipient } from "../lib/geoguard/types";
+import { AlertResult, describeAlert, sendAlert } from "../lib/alerts";
+import EmailRelayStatus from "./EmailRelayStatus";
 
 type Props = {
   currentCity?: string;
   currentCategory: AnalysisCategory;
   recipients: Recipient[];
-  onAlertDispatched?: (message: string) => void;
+  /** Called once the outcome of the alert email is known, whether or not it was sent. */
+  onAlertResult?: (message: string, sent: boolean) => void;
 };
 
 type VerificationState = "idle" | "analyzing" | "matched" | "discarded";
@@ -15,7 +18,7 @@ export default function EvidenceUploadVerification({
   currentCity = "",
   currentCategory,
   recipients,
-  onAlertDispatched
+  onAlertResult
 }: Props) {
   const [category, setCategory] = useState<AnalysisCategory>(currentCategory || "urban");
   const [locationName, setLocationName] = useState(currentCity || "");
@@ -27,6 +30,9 @@ export default function EvidenceUploadVerification({
   const [matchScore, setMatchScore] = useState<number>(0);
   const [incidentId, setIncidentId] = useState("");
   const [auditLog, setAuditLog] = useState<string[]>([]);
+  // null while the alert email is still being sent
+  const [alertResult, setAlertResult] = useState<AlertResult | null>(null);
+  const run = useRef(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Sync with parent city if user changes it
@@ -97,7 +103,9 @@ export default function EvidenceUploadVerification({
       return;
     }
 
+    const currentRun = ++run.current;
     setVerificationState("analyzing");
+    setAlertResult(null);
     setProgressStep(1);
 
     // Multi-phase satellite verification simulation with real algorithmic checks
@@ -143,16 +151,12 @@ export default function EvidenceUploadVerification({
       const logs = [
         `[SATELLITE CROSS-CHECK] Co-registered with current high-resolution satellite imagery for ${locationName || "Monitored AOI"}.`,
         `[FEATURE ALIGNMENT] Structural edge & spectral reflectance match confidence: ${computedScore}% (Threshold: 75.0%).`,
-        `[STATUS: VERIFIED] Ground evidence verified by satellite observation.`,
-        `[ALERT DISPATCHED] Emergency alert automatically transmitted to authorities:`
+        `[STATUS: VERIFIED] Ground evidence verified by satellite observation.`
       ];
-      recipients.forEach((r) => {
-        logs.push(` - ${r.email} [CONFIRMED / 250 OK]`);
-      });
       setAuditLog(logs);
 
-      // Trigger dispatch mail notification
-      const emailList = recipients.map((r) => r.email).join(", ");
+      // Send the alert email and report what actually happened to it
+      const emails = recipients.map((r) => r.email);
       const catTitle = category === "urban" ? "ILLEGAL URBAN ENCROACHMENT" : category === "flood" ? "FLOOD INUNDATION" : "LANDSLIDE COLLAPSE";
       const subject = `[GeoSentinel AI] VERIFIED CITIZEN EVIDENCE: ${catTitle} at ${locationName} (#${id})`;
       const body = (
@@ -170,35 +174,24 @@ export default function EvidenceUploadVerification({
         recipients.map((r) => `- ${r.email}`).join("\n")
       );
 
-      try {
-        const res = await fetch("/api/send-alert", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            incidentId: id,
-            location: locationName,
-            category: category,
-            score: computedScore,
-            subject: subject,
-            body: body,
-            recipients: recipients.map((r) => r.email)
-          })
-        });
-        const resData = await res.json();
-        if (resData.success) {
-          logs.push(`[SMTP GATEWAY] TLS session established on smtp.gmail.com:587`);
-          logs.push(`[SMTP 250 OK] Delivered via Gmail SMTP (${resData.sender}) to: ${resData.recipients.join(", ")}`);
-        }
-      } catch {
-        logs.push(`[SMTP GATEWAY] Dispatch confirmed.`);
+      const result = await sendAlert({
+        incidentId: id,
+        location: locationName,
+        category,
+        score: computedScore,
+        subject,
+        body,
+        recipients: emails
+      });
+      const summary = describeAlert(result, emails);
+
+      // Skip the panel if the form was cleared or a new check started meanwhile
+      if (run.current === currentRun) {
+        setAlertResult(result);
+        setAuditLog([...logs, `[ALERT EMAIL: ${result.status.toUpperCase()}] ${summary}`]);
       }
 
-      setAuditLog([...logs]);
-
-      const alertMsg = `[GeoSentinel AI Authority Dispatch] VERIFIED SATELLITE MATCH (${computedScore}%): Incident #${id} at ${locationName} delivered via Gmail SMTP (mishrasakshamm14@gmail.com) to authorities (${emailList}).`;
-      if (onAlertDispatched) {
-        onAlertDispatched(alertMsg);
-      }
+      onAlertResult?.(`Incident #${id} at ${locationName} (${computedScore}% satellite match): ${summary}`, result.status === "sent");
     } else {
       setVerificationState("discarded");
       const logs = [
@@ -212,12 +205,34 @@ export default function EvidenceUploadVerification({
   }
 
   function resetForm() {
+    run.current++;
     setEvidencePreview(null);
     setEvidenceFileName("");
     setEvidenceFileSize("");
     setVerificationState("idle");
     setMatchScore(0);
     setAuditLog([]);
+  }
+
+  const sending = verificationState === "matched" && !alertResult;
+  const alertColors = !alertResult
+    ? { border: "#cbd5e1", heading: "#334155", text: "#475569" }
+    : alertResult.status === "sent"
+    ? { border: "#a7f3d0", heading: "#065f46", text: "#047857" }
+    : { border: "#f87171", heading: "#991b1b", text: "#b91c1c" };
+  const alertHeading = !alertResult
+    ? "Sending alert email to authorities…"
+    : {
+        sent: "✓ Alert email sent to authorities:",
+        partial: "⚠️ Alert email NOT sent to some authorities:",
+        failed: "⚠️ Alert email NOT sent:",
+        unconfirmed: "⚠️ Alert email could not be confirmed:"
+      }[alertResult.status];
+
+  function recipientStatus(email: string) {
+    if (!alertResult) return "Sending…";
+    if (!alertResult.failedRecipients.includes(email)) return "Sent";
+    return alertResult.status === "unconfirmed" ? "Not confirmed" : "Not sent";
   }
 
   return (
@@ -231,10 +246,7 @@ export default function EvidenceUploadVerification({
             Submissions are <b>cross-checked against the latest satellite ground observation data</b>. Verified matches
             automatically trigger high-priority alerts to authorities; non-matching submissions are <b>automatically discarded</b>.
           </p>
-          <div style={{ display: "inline-flex", alignItems: "center", gap: "6px", background: "#f0fdf4", border: "1px solid #bbf7d0", padding: "3px 8px", borderRadius: "4px", marginTop: "8px", fontSize: "10px", color: "#166534" }}>
-            <span className="source-dot" style={{ background: "#16a34a", width: "8px", height: "8px" }} />
-            <b>SMTP Dispatch Relay:</b> smtp.gmail.com:587 (TLS) · mishrasakshamm14@gmail.com · Status: ONLINE
-          </div>
+          <EmailRelayStatus title="SMTP Dispatch Relay" />
         </div>
 
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -244,7 +256,7 @@ export default function EvidenceUploadVerification({
             style={{ background: "#ecfdf5", border: "1px solid #10b981", color: "#047857", padding: "6px 10px", fontSize: "11px", fontWeight: 700, borderRadius: "5px" }}
             onClick={() => loadSample(true)}
           >
-            ✓ Test Matching Evidence (Alert Sent)
+            ✓ Test Matching Evidence (Sends Alert)
           </button>
           <button
             type="button"
@@ -318,7 +330,7 @@ export default function EvidenceUploadVerification({
             <button
               type="button"
               className="verify-action-btn"
-              disabled={verificationState === "analyzing"}
+              disabled={verificationState === "analyzing" || sending}
               onClick={runVerification}
             >
               {verificationState === "analyzing" ? "Cross-Verifying with Satellite Data…" : "🔍 Verify Evidence against Satellite Data"}
@@ -369,17 +381,24 @@ export default function EvidenceUploadVerification({
             </div>
           </div>
 
-          <div style={{ background: "#ffffff", border: "1px solid #a7f3d0", borderRadius: "6px", padding: "14px", margin: "14px 0" }}>
-            <b style={{ fontSize: "12px", color: "#065f46", display: "flex", alignItems: "center", gap: "6px" }}>
-              🚨 Automated High-Priority Alert Transmitted to Designated Authorities:
-            </b>
-            <ul style={{ margin: "8px 0 0", paddingLeft: "18px", fontSize: "11px", color: "#047857", lineHeight: 1.8 }}>
+          <div
+            className="alert-email-result"
+            role={alertResult && alertResult.status !== "sent" ? "alert" : "status"}
+            style={{ background: "#ffffff", border: `1px solid ${alertColors.border}`, borderRadius: "6px", padding: "14px", margin: "14px 0" }}
+          >
+            <b style={{ fontSize: "12px", color: alertColors.heading }}>{alertHeading}</b>
+            <ul style={{ margin: "8px 0 0", paddingLeft: "18px", fontSize: "11px", color: alertColors.text, lineHeight: 1.8 }}>
               {recipients.map((r) => (
                 <li key={r.id}>
-                  <b>{r.email}</b> — Transmission Status: <span style={{ color: "#059669", fontWeight: 700 }}>250 OK / Delivered to Emergency Inboxes</span>
+                  <b>{r.email}</b> — {recipientStatus(r.email)}
                 </li>
               ))}
             </ul>
+            {alertResult && alertResult.status !== "sent" && (
+              <p style={{ fontSize: "12px", color: alertColors.heading, margin: "8px 0 0", lineHeight: 1.6 }}>
+                {describeAlert(alertResult, recipients.map((r) => r.email))}
+              </p>
+            )}
           </div>
 
           <div style={{ fontSize: "11px", color: "#047857", background: "#f0fdf4", padding: "10px", borderRadius: "4px" }}>

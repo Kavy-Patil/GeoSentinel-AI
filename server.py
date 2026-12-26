@@ -102,6 +102,7 @@ class GeoSentinelHandler(SimpleHTTPRequestHandler):
                 "status": result["status"],
                 "incidentId": result["incident_id"],
                 "recipients": result["recipients"],
+                "failedRecipients": result["failed_recipients"],
                 "sender": result["sender"],
                 "smtpHost": result["smtp_host"],
                 "timestamp": result["timestamp"],
