@@ -149,7 +149,7 @@ describe("Security Controls & Threat Mitigation", () => {
 
     it("fails when sensitive secrets or credentials are persisted to storage", () => {
       localStorage.clear();
-      localStorage.setItem("app_password", "mtmv klfa dcgp yaxm");
+      localStorage.setItem("app_password", "not-a-real-password");
       expect(verifyNoSensitiveStorage(localStorage)).toBe(false);
 
       localStorage.clear();

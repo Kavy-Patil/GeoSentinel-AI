@@ -12,11 +12,11 @@ import datetime
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 
-# Credentials configured per user request
+# The password is only ever read from the environment. Never hardcode it here.
 SMTP_HOST = os.environ.get("GEOSENTINEL_SMTP_HOST", "smtp.gmail.com")
 SMTP_PORT = int(os.environ.get("GEOSENTINEL_SMTP_PORT", 587))
 SMTP_USER = os.environ.get("GEOSENTINEL_SMTP_USER", "mishrasakshamm14@gmail.com")
-SMTP_PASS = os.environ.get("GEOSENTINEL_SMTP_PASS", "mtmv klfa dcgp yaxm")
+SMTP_PASS = os.environ.get("GEOSENTINEL_SMTP_PASS", "")
 SENDER_DISPLAY = "GeoSentinel AI Disaster Intelligence"
 
 DEFAULT_RECIPIENTS = [
@@ -135,6 +135,8 @@ def send_alert_email(
 
     # Connect to Gmail SMTP & dispatch
     try:
+        if not SMTP_PASS:
+            raise RuntimeError("GEOSENTINEL_SMTP_PASS is not set; email was not sent")
         context = ssl.create_default_context()
         with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as server:
             server.ehlo()
