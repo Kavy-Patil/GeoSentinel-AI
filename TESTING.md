@@ -50,12 +50,17 @@ The testing system is structured across four complementary layers to guarantee b
   * Net land conversion \(\Delta A\) and compound annual expansion rate \(((\frac{A_{\text{after}}}{A_{\text{before}}})^{1/t} - 1) \times 100\).
   * Finite-difference terrain slope calculation in degrees (\(\theta = \arctan(\sqrt{dz/dx^2 + dz/dy^2})\)).
 
+* **Alert Email Suite (`tests/unit/alerts.test.ts`)**:
+  * An alert counts as sent only when the server confirms it; failures, refused recipients, and missing replies are reported as such.
+
 ### B. React Component & Behavior Tests (`tests/components/`)
 * **`EvidenceUploadVerification.test.tsx`**:
   * Renders upload dropzone, incident category selectors, and SMTP active relay indicators.
   * Enforces zero city examples in placeholders.
-  * Verifies the 1-click **Test Matching Evidence** workflow: multi-step satellite pipeline, score calculation, confirmed incident ID `#GS-AUTH-...`, and authority alert dispatch.
-  * Verifies the 1-click **Test Non-Matching Evidence** workflow: correlation failure (< 75%), automatic submission discard, and **strict alert suppression** to protect emergency responders.
+  * Verifies the 1-click **Test Matching Evidence** workflow: simulated check, demo ID `#GS-AUTH-...`, and the alert email result.
+  * Verifies that the check, its results, and its email are labelled as simulated, and never claim real verification.
+  * Verifies that failed, partly failed, and unavailable email is reported as **not sent**, never as delivered.
+  * Verifies the 1-click **Test Non-Matching Evidence** workflow: simulated mismatch, submission discard, and **strict alert suppression** to protect emergency responders.
   * Tests state removal and form reset.
 
 * **`SatelliteImage.test.tsx`**:
@@ -72,9 +77,11 @@ The testing system is structured across four complementary layers to guarantee b
 
 ### D. End-to-End Playwright Journeys (`tests/e2e/e2e_journey.spec.ts`)
 * **Journey 1**: Core citizen homepage exploration, top navigation, category switching, and sensor integrity guide expansion.
-* **Journey 2**: Ground evidence upload & verified satellite match protocol resulting in authority notification.
-* **Journey 3**: False alarm rejection journey verifying non-matching evidence is purged with zero emails sent.
+* **Journey 2**: Ground evidence upload & simulated satellite match with a confirmed alert email (mocked, so no real email is sent).
+* **Journey 3**: Simulated mismatch journey verifying that zero emails are sent.
 * **Journey 4**: Input security neutralization and verification that placeholders contain zero city examples.
+* **Journey 5**: Failed alert emails are reported as not sent, in the evidence form and on the results page.
+* **Journey 6**: City figures are labelled as sample data on the results page, in the report, in the GeoJSON export, and in the alert email.
 
 ### E. Python Multi-Phase Integration & Network Suite (`tests/run_full_audit.py`)
 * 44 automated tests validating:
@@ -105,21 +112,21 @@ The testing system is structured across four complementary layers to guarantee b
 ================================================================================
                                TEST SUITE SUMMARY
 ================================================================================
-• Unit Tests              : 47 passed / 47 total
-• Component Tests         : 10 passed / 10 total
+• Unit Tests              : 59 passed / 59 total
+• Component Tests         : 16 passed / 16 total
 • Accessibility Tests     :  3 passed /  3 total
-• E2E Playwright Journeys :  4 passed /  4 total
-• System Security Audit   : 44 passed / 44 total
+• E2E Playwright Journeys :  6 passed /  6 total
+• System Security Audit   : 44 passed / 44 total (needs live Gmail; 42 without)
 --------------------------------------------------------------------------------
-TOTAL AUTOMATED TESTS     : 108 PASSED / 108 TOTAL (100% SUCCESS)
+TOTAL AUTOMATED TESTS     : 128 TOTAL (126 pass without live Gmail)
 ================================================================================
 ```
 
 ### Code Coverage Summary (v8 Engine)
-* **Statements**: **69.97%**
-* **Branches**: **69.74%**
-* **Functions**: **67.94%**
-* **Lines**: **72.72%**
+* **Statements**: **74.68%**
+* **Branches**: **73.98%**
+* **Functions**: **70.93%**
+* **Lines**: **77.77%**
 * *Core Security Utilities (`lib/security.ts`)*: **97.43% lines**, **92.68% branches**
 * *Core Geo Validation (`lib/geo.ts`)*: **88.88% lines**, **92.59% branches**
 * *Remote Sensing Math (`lib/geoguard/math.ts`)*: **77.04% lines**, **85.71% functions**

@@ -15,7 +15,7 @@ SCRIPTS_DIR = os.path.join(BASE_DIR, "scripts")
 if SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, SCRIPTS_DIR)
 
-from smtp_service import send_alert_email, SMTP_HOST, SMTP_PORT, SMTP_USER, DEFAULT_RECIPIENTS
+from smtp_service import send_alert_email, SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, DEFAULT_RECIPIENTS
 
 PORT = 8080
 
@@ -40,11 +40,11 @@ class GeoSentinelHandler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json")
             self.end_headers()
             status_payload = {
-                "configured": True,
+                "configured": bool(SMTP_PASS),
                 "smtpHost": SMTP_HOST,
                 "smtpPort": SMTP_PORT,
                 "sender": SMTP_USER,
-                "status": "ONLINE",
+                "status": "ONLINE" if SMTP_PASS else "NOT_CONFIGURED",
                 "defaultRecipients": DEFAULT_RECIPIENTS
             }
             self.wfile.write(json.dumps(status_payload).encode("utf-8"))
@@ -80,7 +80,8 @@ class GeoSentinelHandler(SimpleHTTPRequestHandler):
                 "location": location,
                 "category": category,
                 "score": str(score),
-                "source": "GeoSentinel Web Platform"
+                "source": "GeoSentinel Web Platform",
+                "simulated": data.get("simulated") is True
             }
 
             print(f"[SMTP RELAY] Dispatching alert for '{location}' to {recipients} via {SMTP_HOST}:{SMTP_PORT}...")
@@ -102,6 +103,7 @@ class GeoSentinelHandler(SimpleHTTPRequestHandler):
                 "status": result["status"],
                 "incidentId": result["incident_id"],
                 "recipients": result["recipients"],
+                "failedRecipients": result["failed_recipients"],
                 "sender": result["sender"],
                 "smtpHost": result["smtp_host"],
                 "timestamp": result["timestamp"],
@@ -120,7 +122,10 @@ def run():
     httpd = ThreadingHTTPServer(server_address, GeoSentinelHandler)
     print(f"GeoSentinel AI Platform & SMTP Server running on http://localhost:{PORT}")
     print(f"Serving static files from: {OUT_DIR}")
-    print(f"SMTP Relay active: {SMTP_USER} via {SMTP_HOST}:{SMTP_PORT}")
+    if SMTP_PASS:
+        print(f"SMTP Relay active: {SMTP_USER} via {SMTP_HOST}:{SMTP_PORT}")
+    else:
+        print("SMTP Relay disabled: set GEOSENTINEL_SMTP_PASS to send alert emails")
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
