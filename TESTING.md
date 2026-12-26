@@ -57,9 +57,10 @@ The testing system is structured across four complementary layers to guarantee b
 * **`EvidenceUploadVerification.test.tsx`**:
   * Renders upload dropzone, incident category selectors, and SMTP active relay indicators.
   * Enforces zero city examples in placeholders.
-  * Verifies the 1-click **Test Matching Evidence** workflow: multi-step satellite pipeline, score calculation, confirmed incident ID `#GS-AUTH-...`, and the alert email result.
+  * Verifies the 1-click **Test Matching Evidence** workflow: simulated check, demo ID `#GS-AUTH-...`, and the alert email result.
+  * Verifies that the check, its results, and its email are labelled as simulated, and never claim real verification.
   * Verifies that failed, partly failed, and unavailable email is reported as **not sent**, never as delivered.
-  * Verifies the 1-click **Test Non-Matching Evidence** workflow: correlation failure (< 75%), automatic submission discard, and **strict alert suppression** to protect emergency responders.
+  * Verifies the 1-click **Test Non-Matching Evidence** workflow: simulated mismatch, submission discard, and **strict alert suppression** to protect emergency responders.
   * Tests state removal and form reset.
 
 * **`SatelliteImage.test.tsx`**:
@@ -76,8 +77,8 @@ The testing system is structured across four complementary layers to guarantee b
 
 ### D. End-to-End Playwright Journeys (`tests/e2e/e2e_journey.spec.ts`)
 * **Journey 1**: Core citizen homepage exploration, top navigation, category switching, and sensor integrity guide expansion.
-* **Journey 2**: Ground evidence upload & verified satellite match protocol with a confirmed alert email (mocked, so no real email is sent).
-* **Journey 3**: False alarm rejection journey verifying non-matching evidence is purged with zero emails sent.
+* **Journey 2**: Ground evidence upload & simulated satellite match with a confirmed alert email (mocked, so no real email is sent).
+* **Journey 3**: Simulated mismatch journey verifying that zero emails are sent.
 * **Journey 4**: Input security neutralization and verification that placeholders contain zero city examples.
 * **Journey 5**: Failed alert emails are reported as not sent, in the evidence form and on the results page.
 
@@ -111,12 +112,12 @@ The testing system is structured across four complementary layers to guarantee b
                                TEST SUITE SUMMARY
 ================================================================================
 • Unit Tests              : 59 passed / 59 total
-• Component Tests         : 14 passed / 14 total
+• Component Tests         : 16 passed / 16 total
 • Accessibility Tests     :  3 passed /  3 total
 • E2E Playwright Journeys :  5 passed /  5 total
 • System Security Audit   : 44 passed / 44 total (needs live Gmail; 42 without)
 --------------------------------------------------------------------------------
-TOTAL AUTOMATED TESTS     : 125 TOTAL (123 pass without live Gmail)
+TOTAL AUTOMATED TESTS     : 127 TOTAL (125 pass without live Gmail)
 ================================================================================
 ```
 

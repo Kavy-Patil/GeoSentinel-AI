@@ -65,7 +65,30 @@ def send_alert_email(
         loc = (metadata or {}).get("location", "Reported AOI")
         cat = (metadata or {}).get("category", "General Alert").upper()
         score = (metadata or {}).get("score", "N/A")
-        
+
+        if (metadata or {}).get("simulated"):
+            title = "GEOSENTINEL AI DEMO MESSAGE"
+            subtitle = "Demo · Not a real incident"
+            badge = "DEMO · SIMULATED CHECK"
+            greeting = "This is a demo message. No action is needed."
+            intro = "It was sent by a simulated evidence check on the GeoSentinel AI website. No photo or satellite data was analysed, and nothing in this message has been verified."
+            score_label = "Simulated Score"
+            score_note = "Random number, not a measurement"
+            summary_label = "Demo Details"
+            sent_note = "This demo message was sent automatically to these registered addresses:"
+            footer = "GeoSentinel AI 2.0 · Demo message"
+        else:
+            title = "🚨 GEOSENTINEL AI DISASTER INTELLIGENCE DISPATCH"
+            subtitle = "High-Priority Verified Satellite Alert"
+            badge = f"✓ SATELLITE VERIFIED ({score}%)"
+            greeting = "Attention Emergency Response Authorities:"
+            intro = "The GeoSentinel AI automated satellite observation engine has verified an active environmental / urban change event matching designated severity thresholds."
+            score_label = "Verification Score"
+            score_note = "Satellite Ground Match Confirmed"
+            summary_label = "Satellite Finding Summary"
+            sent_note = "This alert was transmitted automatically to all registered multi-agency authorities:"
+            footer = "GeoSentinel AI 2.0 Enterprise Intelligence Network · Confidential Government & Municipal Dispatch"
+
         body_html = f"""<!DOCTYPE html>
 <html>
 <head>
@@ -92,40 +115,40 @@ def send_alert_email(
 <body>
   <div class="card">
     <div class="header">
-      <h2>🚨 GEOSENTINEL AI DISASTER INTELLIGENCE DISPATCH</h2>
-      <p>High-Priority Verified Satellite Alert · #{incident_id}</p>
+      <h2>{title}</h2>
+      <p>{subtitle} · #{incident_id}</p>
     </div>
     <div class="content">
       <div class="badge-bar">
         <span class="badge badge-cat">{cat}</span>
-        <span class="badge badge-verified">✓ SATELLITE VERIFIED ({score}%)</span>
+        <span class="badge badge-verified">{badge}</span>
       </div>
-      <p><b>Attention Emergency Response Authorities:</b></p>
-      <p>The GeoSentinel AI automated satellite observation engine has verified an active environmental / urban change event matching designated severity thresholds.</p>
+      <p><b>{greeting}</b></p>
+      <p>{intro}</p>
       
       <table class="meta-table">
         <tr><td class="lbl">Incident ID</td><td><b>#{incident_id}</b></td></tr>
         <tr><td class="lbl">Location / AOI</td><td><b>{loc}</b></td></tr>
         <tr><td class="lbl">Observation Domain</td><td><b>{cat}</b></td></tr>
-        <tr><td class="lbl">Verification Score</td><td><b>{score}%</b> (Satellite Ground Match Confirmed)</td></tr>
+        <tr><td class="lbl">{score_label}</td><td><b>{score}%</b> ({score_note})</td></tr>
         <tr><td class="lbl">Timestamp</td><td>{timestamp}</td></tr>
         <tr><td class="lbl">SMTP Origin</td><td>{SMTP_USER} via {SMTP_HOST}</td></tr>
       </table>
 
       <div class="info-box">
-        <b>Satellite Finding Summary:</b>
+        <b>{summary_label}:</b>
         <div style="margin-top:6px; font-size:13px; color:#334155;">
           {body_text.replace(chr(10), '<br>')}
         </div>
       </div>
 
       <p style="font-size:12px; color:#64748b;">
-        This alert was transmitted automatically to all registered multi-agency authorities:
+        {sent_note}
         <br><b>{', '.join(targets)}</b>
       </p>
     </div>
     <div class="footer">
-      GeoSentinel AI 2.0 Enterprise Intelligence Network · Confidential Government & Municipal Dispatch
+      {footer}
     </div>
   </div>
 </body>

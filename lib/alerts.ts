@@ -6,6 +6,8 @@ export type AlertPayload = {
   subject: string;
   body: string;
   recipients: string[];
+  /** Marks the email as a demo, not a real incident. */
+  simulated?: boolean;
 };
 
 /**

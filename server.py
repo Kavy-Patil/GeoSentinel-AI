@@ -80,7 +80,8 @@ class GeoSentinelHandler(SimpleHTTPRequestHandler):
                 "location": location,
                 "category": category,
                 "score": str(score),
-                "source": "GeoSentinel Web Platform"
+                "source": "GeoSentinel Web Platform",
+                "simulated": data.get("simulated") is True
             }
 
             print(f"[SMTP RELAY] Dispatching alert for '{location}' to {recipients} via {SMTP_HOST}:{SMTP_PORT}...")

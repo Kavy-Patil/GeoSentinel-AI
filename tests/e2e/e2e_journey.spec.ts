@@ -34,7 +34,7 @@ test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
     await expect(page.locator("details p").first()).toBeVisible();
   });
 
-  test("Journey 2: Citizen Evidence Upload & Verified Satellite Match Protocol", async ({ page }) => {
+  test("Journey 2: Citizen Evidence Upload & Simulated Satellite Match", async ({ page }) => {
     await mockEmail(page, 200, { success: true, status: "DELIVERED", failedRecipients: [] });
     const portal = page.locator(".evidence-portal-card");
     await expect(portal).toBeVisible();
@@ -49,12 +49,14 @@ test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
     await verifyBtn.click();
 
     // Verify analyzing pipeline appears
-    await expect(page.locator("text=Satellite Verification Pipeline in Progress")).toBeVisible();
+    await expect(page.locator("text=Simulated Satellite Check in Progress")).toBeVisible();
 
-    // Wait for verified result banner
+    // Wait for simulated match banner
     const resultBox = page.locator(".verification-result-box.match");
     await expect(resultBox).toBeVisible({ timeout: 10000 });
-    await expect(resultBox).toContainText("VERIFIED BY SATELLITE INTELLIGENCE");
+    await expect(resultBox).toContainText("Demo · Simulated match");
+    await expect(resultBox).toContainText("This Evidence Has Not Been Verified");
+    await expect(page.locator(".demo-notice")).toBeVisible();
     await expect(resultBox).toContainText("Alert email sent to authorities");
     await expect(resultBox).toContainText("mishrasakshamm14@gmail.com");
   });
@@ -69,9 +71,9 @@ test.describe("GeoSentinel AI Citizen & Operator E2E Journeys", () => {
     // Wait for discarded result banner
     const discardBox = page.locator(".verification-result-box.discarded");
     await expect(discardBox).toBeVisible({ timeout: 10000 });
-    await expect(discardBox).toContainText("SUBMISSION AUTOMATICALLY DISCARDED");
-    await expect(discardBox).toContainText("Safeguard Policy: Zero Alerts Transmitted");
-    await expect(discardBox).toContainText("no alert emails were sent to authorities");
+    await expect(discardBox).toContainText("Demo · Simulated mismatch");
+    await expect(discardBox).toContainText("No Alert Sent");
+    await expect(discardBox).toContainText("No alert emails were sent to authorities");
   });
 
   test("Journey 4: Security Neutralization & Zero City Examples in Inputs", async ({ page }) => {
