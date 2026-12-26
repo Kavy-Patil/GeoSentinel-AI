@@ -19,12 +19,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: 'pnpm'
 
-      - name: Install pnpm
-        uses: pnpm/action-setup@v3
-        with:
-          version: 10
+      # Corepack uses the exact pnpm version pinned by "packageManager" in package.json
+      - name: Enable pnpm
+        run: corepack enable
 
       - name: Install Dependencies
         run: pnpm install --frozen-lockfile
@@ -35,14 +33,25 @@ jobs:
       - name: Generate Code Coverage Report
         run: pnpm run test:coverage
 
-      - name: Run Security Audit Suite
-        run: python3 tests/run_full_audit.py
-
       - name: Build Next.js Production Static Export
         run: pnpm run build
 
       - name: Install Playwright Browsers
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chrome
+
+      # The audit and E2E suites need the built site served on port 8080.
+      # SMTP points at a closed local port so CI never emails real recipients;
+      # the audit's two live-SMTP checks are therefore expected to report FAIL.
+      - name: Start Application Server
+        run: |
+          nohup python3 server.py > server.log 2>&1 &
+          curl --fail --silent --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused http://localhost:8080/
+        env:
+          GEOSENTINEL_SMTP_HOST: 127.0.0.1
+          GEOSENTINEL_SMTP_PORT: 9
+
+      - name: Run Security Audit Suite
+        run: python3 tests/run_full_audit.py
 
       - name: Run Playwright E2E Tests
         run: pnpm run test:e2e
