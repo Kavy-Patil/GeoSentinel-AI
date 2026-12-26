@@ -45,6 +45,13 @@ pnpm run build
 python server.py
 ```
 
+Alert emails need a Gmail app password in the `GEOSENTINEL_SMTP_PASS` environment variable, set in the same terminal before starting the server. Without it the site still runs, but alert emails fail. In PowerShell:
+
+```powershell
+$env:GEOSENTINEL_SMTP_PASS = "your-app-password"
+python server.py
+```
+
 ## Publishing
 
 Preserve the existing project ID in `.openai/hosting.json` and owner-only access. Use the Sites source workflow and fresh in-memory credentials. The Windows workflow requires Node, Git and Git Bash on PATH; GNU tar requires `TAR_OPTIONS=--force-local` for Windows archive paths. Do not commit credentials, node_modules, generated output or local caches.
